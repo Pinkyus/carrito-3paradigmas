@@ -1,0 +1,25 @@
+# Repo publico: solo codigo y documentacion tecnica
+/*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/fase2/
+!/docs/
+!/prompts/
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.env
+*.log
+.DS_Store
+Thumbs.db
+~$*.docx
+~$*.xlsx
+fase2/src/comun/credenciales.py
+
+# datos personales de la portada
+informe/portada_rut.local

@@ -1,0 +1,1 @@
+"""Versión funcional del componente."""

@@ -1,0 +1,1 @@
+"""Versión oo del componente."""
