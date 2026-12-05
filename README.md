@@ -63,23 +63,29 @@ análisis comparativo.
     README.md               este archivo
     requirements.txt        dependencias de Python
     .env                    credenciales de la tienda (NO está en el repositorio, ver más abajo)
-    fase1/
-      informe/              informe de montaje de la tienda
-      evidencias/           capturas y video del checkout en modo prueba
     fase2/
       src/comun/
-        modelos.py          contrato común: Contexto, Producto, Cliente, ResultadoCarrito
+        modelos.py          contrato común: Contexto, Producto, Cliente, ResultadoCarrito, Ajuste, ResultadoAjuste
         datos_prueba.py     catálogo y clientes de prueba (los casos 0 a 9)
         tienda_api.py       puente con Shopify: lee catálogo e historial, crea el borrador
       src/imperativo/       versión imperativa (estado mutable, control de flujo explícito)
       src/oo/               versión orientada a objetos (clases, polimorfismo)
       src/funcional/        versión funcional (funciones puras, inmutabilidad)
-      tests/                pruebas: equivalencia, casos esperados, bordes, integración sin red
+      tests/                pruebas: equivalencia, casos esperados, bordes, interactiva, integración sin red
+      conftest.py           deja fase2/ en el camino de importación de las pruebas
       demo.py               las tres versiones lado a lado con datos de prueba (sin red)
+      demo_en_vivo.py       guion de la presentación: automático, interactivo, equivalencia y rendimiento (sin red)
+      medir_rendimiento.py  tiempo de armar_carrito por versión y tamaño de datos (sin red)
       integrar.py           las tres versiones con datos reales de la tienda
-      INTEGRACION.md        detalle de la integración con Shopify
+      interactivo.py        modalidad interactiva: el cliente ajusta el carrito (página local o terminal)
+      INTEGRACION.md        detalle de la integración con Shopify y de la modalidad interactiva
     prompts/                los prompts usados, con aciertos, fallas y correcciones
-    docs/                   especificación, mapeo a Shopify, marco teórico, referencias
+    docs/                   objetivo (OBJETIVO.md), especificaciones (carrito y modalidad interactiva v2),
+                            mapeo a Shopify, marco teórico, referencias
+
+Fuera del repositorio público (el `.gitignore` solo deja pasar código y documentación técnica):
+`fase1/` (informe de montaje de la tienda y evidencias del checkout), el enunciado y la pauta del taller (`.docx`) y el
+manual APA 7 (`.pdf`).
 
 ## Guía de uso (Windows, PowerShell)
 
@@ -259,15 +265,17 @@ No valida:
 
 | Documento | Contenido |
 |---|---|
+| [docs/OBJETIVO.md](docs/OBJETIVO.md) | Qué es el proyecto y lo que ningún cambio puede romper |
 | [docs/especificacion_disparador.md](docs/especificacion_disparador.md) | Reglas exactas del componente: disparador, puntuación, restricciones, promociones y casos esperados |
+| [docs/especificacion_interactiva_v2.md](docs/especificacion_interactiva_v2.md) | Reglas de la modalidad interactiva (`ajustar_carrito`): quitar, cambiar, agregar, complementos y sugerencias |
 | [docs/mapeo_shopify.md](docs/mapeo_shopify.md) | Cómo se traduce cada dato del componente a la API de Shopify |
-| [fase2/INTEGRACION.md](fase2/INTEGRACION.md) | Instalación, uso y límites de la integración, incluidos los límites de tasa de la API |
+| [fase2/INTEGRACION.md](fase2/INTEGRACION.md) | Instalación, uso y límites de la integración, incluidos los límites de tasa de la API, y uso de `interactivo.py` |
 | [docs/marco_teorico_paradigmas.md](docs/marco_teorico_paradigmas.md) | Borrador del marco teórico de los tres paradigmas |
 | [docs/referencias.md](docs/referencias.md) | Referencias en formato APA 7 |
 | [docs/registro_asistente.md](docs/registro_asistente.md) | Bitácora de lo que hizo el asistente de IA |
 | [prompts/](prompts/README.md) | Registro de prompts por paradigma |
-| `Enunciado_…docx`, `Pauta_…docx` | Enunciado y pauta de evaluación del taller |
-| `Manual APA 7a edicion-1.pdf` | Manual de citas usado para las referencias |
+| `Enunciado_…docx`, `Pauta_…docx` | Enunciado y pauta de evaluación del taller (fuera del repositorio público) |
+| `Manual APA 7a edicion-1.pdf` | Manual de citas usado para las referencias (fuera del repositorio público) |
 
 ## Entregas
 

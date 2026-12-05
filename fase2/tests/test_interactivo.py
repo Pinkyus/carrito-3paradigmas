@@ -235,6 +235,7 @@ def test_sin_token_valido_no_se_aplica_nada(navegador_imperativo):
     nav.post("/iniciar", {"evento": "", "presupuesto": "45000"})
     assert nav.post("/ajuste", {"accion": "quitar", "sku": "FIL-001"}, token="otro") == 403
     assert nav.post("/ajuste", {"accion": "quitar", "sku": "FIL-001"}, token=None) == 403
+    assert nav.post("/ajuste", {"accion": "quitar", "sku": "FIL-001"}, token="ñ") == 403
     assert sesion.ajustes == []
 
 
@@ -242,6 +243,18 @@ def test_host_ajeno_se_rechaza(navegador_imperativo):
     nav, _, _ = navegador_imperativo
     estado, _ = nav.get(host="evil.example:80")
     assert estado == 400
+
+
+def test_content_length_negativo_se_rechaza(navegador_imperativo):
+    nav, _, _ = navegador_imperativo
+    c = http.client.HTTPConnection("127.0.0.1", nav.puerto, timeout=5)
+    c.putrequest("POST", "/ajuste", skip_host=True)
+    c.putheader("Host", f"127.0.0.1:{nav.puerto}")
+    c.putheader("Content-Length", "-1")
+    c.endheaders()
+    r = c.getresponse()
+    c.close()
+    assert r.status == 413
 
 
 def test_escucha_solo_en_localhost(navegador_imperativo):
@@ -259,6 +272,30 @@ def test_rechazos_se_muestran_como_mensajes(navegador_imperativo):
     assert "No se pudo: agregar PRE-001: la cantidad 5 supera el stock (4)" in html_
 
 
+def test_cambiar_sin_cantidad_se_rechaza_y_la_pagina_sigue_viva(navegador_imperativo):
+    nav, sesion, _ = navegador_imperativo
+    nav.get()
+    nav.post("/iniciar", {"evento": "", "presupuesto": "45000"})
+    assert nav.post("/ajuste", {"accion": "cambiar", "sku": "FIL-001"}) == 303
+    assert sesion.ajustes == []
+    estado, html_ = nav.get()
+    assert estado == 200 and "La cantidad debe ser un número entero." in html_
+
+
+def test_error_inesperado_responde_y_se_muestra(navegador_imperativo, monkeypatch):
+    nav, sesion, _ = navegador_imperativo
+    nav.get()
+    nav.post("/iniciar", {"evento": "", "presupuesto": "45000"})
+
+    def falla():
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(sesion, "confirmar", falla)
+    assert nav.post("/confirmar", {}) == 303
+    _, html_ = nav.get()
+    assert "Error inesperado (RuntimeError)" in html_
+
+
 def test_con_crear_un_solo_borrador_con_el_carrito_final():
     sesion, tienda = nueva_sesion("imperativa", crear=True)
     nav = Navegador(sesion)
@@ -273,9 +310,38 @@ def test_con_crear_un_solo_borrador_con_el_carrito_final():
     finally:
         nav.cerrar()
     assert len(tienda.mutaciones) == 1
+    sesion.iniciar("navidad", 45000)                                   # tampoco se reinicia
+    assert sesion.ctx.evento is None and sesion.confirmacion["creado"]
     assert "Pedido creado" in html_ and "#D7" in html_ and "https://tienda.example/pago/abc" in html_
     enviado = sesion.confirmacion["carrito"]
     assert {l.sku for l in enviado.lineas} == {"FIL-001", "PRE-001"}   # la sugerencia no aceptada no va
+
+
+class TiendaQueFallaTrasCrear(TiendaSimulada):
+    """Recibe la mutación (el borrador pudo quedar creado) pero responde sin draftOrder."""
+
+    def __call__(self, url, cuerpo, cabeceras):
+        r = super().__call__(url, cuerpo, cabeceras)
+        if self.consultas and "draftOrderCreate" in self.consultas[-1]:
+            return t.Respuesta(200, json.dumps({"data": {"draftOrderCreate": {"userErrors": []}}}), {})
+        return r
+
+
+def test_si_falla_tras_la_mutacion_no_se_reintenta_ni_se_ajusta():
+    tienda = TiendaQueFallaTrasCrear()
+    args = interactivo.leer_argumentos(["--correo", "cliente.demo@example.com", "--fecha", "2026-09-15",
+                                        "--version", "imperativa", "--crear"])
+    sesion = interactivo.cargar_sesion(args, t.ApiShopify(CRED, transporte=tienda), [])
+    sesion.iniciar("", 45000)
+
+    with pytest.raises(t.ErrorTienda, match="sin los datos del borrador"):
+        sesion.confirmar()
+    sesion.confirmar()                                   # segundo intento: no vuelve a la API
+    sesion.aplicar(Ajuste("quitar", "FIL-001"))          # ni se ajusta
+    sesion.iniciar("navidad", 45000)                     # ni se reinicia
+    assert len(tienda.mutaciones) == 1
+    assert sesion.ajustes == [] and sesion.confirmacion.get("intentado")
+    assert "revisa los borradores en Shopify" in interactivo.pagina(sesion, "tok")
 
 
 def test_modo_terminal_mismo_flujo(capsys):

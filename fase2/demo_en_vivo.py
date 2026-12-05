@@ -199,6 +199,9 @@ def main() -> int:
     ap.add_argument("--contextos", type=int, default=2000, help="cantidad de contextos de la parte de equivalencia")
     ap.add_argument("--sin-pausas", action="store_true", help="no esperar Enter entre partes")
     args = ap.parse_args()
+    # Igual que demo.py: un negativo mostraría otro caso sin avisar.
+    if not 0 <= args.caso < len(CASOS):
+        ap.error(f"--caso debe estar entre 0 y {len(CASOS) - 1}")
     pausas = not args.sin_pausas
     if "auto" in args.partes:
         parte_auto(args.caso, pausas)

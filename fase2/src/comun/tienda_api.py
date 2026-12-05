@@ -71,6 +71,9 @@ class ErrorTienda(Exception):
     """Error al hablar con la tienda. El mensaje nunca contiene secretos."""
 
 
+RESPUESTA_INESPERADA = "Respuesta inesperada de Shopify: no trae los datos pedidos."
+
+
 # --------------------------------------------------------------------------
 # Avisos
 # --------------------------------------------------------------------------
@@ -309,7 +312,9 @@ class ApiShopify:
                     for e in (datos["errors"] if isinstance(datos["errors"], list) else [datos["errors"]])
                 )
                 raise ErrorTienda(f"Error en la consulta GraphQL: {mensajes[:500]}")
-            return datos.get("data") or {}
+            if not isinstance(datos.get("data"), dict):
+                raise ErrorTienda(RESPUESTA_INESPERADA)
+            return datos["data"]
 
         raise ErrorTienda(
             f"Se superó el límite de tasa de la API y no se liberó tras {REINTENTOS_TASA} reintentos."
@@ -372,11 +377,14 @@ def _paginar(api: ApiShopify, consulta: str, variables: dict, ruta: tuple[str, .
             conexion = conexion.get(paso) if conexion else None
         if conexion is None:
             return nodos
-        nodos.extend(conexion["nodes"])
-        info = conexion["pageInfo"]
-        if not info["hasNextPage"]:
-            return nodos
-        despues = info["endCursor"]
+        try:
+            nodos.extend(conexion["nodes"])
+            info = conexion["pageInfo"]
+            if not info["hasNextPage"]:
+                return nodos
+            despues = info["endCursor"]
+        except (KeyError, TypeError):
+            raise ErrorTienda(RESPUESTA_INESPERADA) from None
 
 
 # --------------------------------------------------------------------------
@@ -582,7 +590,8 @@ def pedidos_a_historial(
 
 def _correo_valido(correo: str) -> bool:
     # Validación mínima, para no romper la sintaxis de búsqueda de Shopify.
-    return "@" in correo and not any(c in correo for c in " \"'\\:()")
+    # También cualquier espacio en blanco y "*" (comodín de la búsqueda).
+    return "@" in correo and not any(c.isspace() or c in "\"'\\:()*" for c in correo)
 
 
 def obtener_cliente(
@@ -599,7 +608,10 @@ def obtener_cliente(
         raise ErrorTienda("El presupuesto no puede ser negativo.")
 
     # Entre comillas: la documentación indica que así la búsqueda es exacta.
-    encontrados = api.graphql(CONSULTA_CLIENTE, {"q": f'email:"{correo}"'})["customers"]["nodes"]
+    try:
+        encontrados = api.graphql(CONSULTA_CLIENTE, {"q": f'email:"{correo}"'})["customers"]["nodes"]
+    except (KeyError, TypeError):
+        raise ErrorTienda(RESPUESTA_INESPERADA) from None
     if not encontrados:
         raise ErrorTienda(f"No hay un cliente con el correo {correo} en la tienda.")
     if len(encontrados) > 1:
@@ -718,14 +730,18 @@ def crear_borrador(
 ) -> Borrador:
     """Crea UN borrador de pedido en la tienda. ESTA FUNCIÓN ESCRIBE."""
     entrada = armar_entrada_borrador(resultado, correo, catalogo)
-    datos = api.graphql(MUTACION_BORRADOR, {"input": entrada})["draftOrderCreate"]
+    respuesta = api.graphql(MUTACION_BORRADOR, {"input": entrada})
 
-    if datos["userErrors"]:
-        detalle = "; ".join(f"{e.get('field')}: {e.get('message')}" for e in datos["userErrors"])
-        raise ErrorTienda(f"Shopify no creó el borrador: {detalle}")
-
-    borrador = datos["draftOrder"]
-    total = a_pesos(borrador["totalPriceSet"]["shopMoney"]["amount"])
+    try:
+        datos = respuesta["draftOrderCreate"]
+        if datos["userErrors"]:
+            detalle = "; ".join(f"{e.get('field')}: {e.get('message')}" for e in datos["userErrors"])
+            raise ErrorTienda(f"Shopify no creó el borrador: {detalle}")
+        borrador = datos["draftOrder"]
+        total = a_pesos(borrador["totalPriceSet"]["shopMoney"]["amount"])
+        id_, nombre = borrador["id"], borrador["name"]
+    except (KeyError, TypeError):
+        raise ErrorTienda("Shopify respondió sin los datos del borrador: revisa en la tienda si se creó.") from None
     if total is None:
         raise ErrorTienda("Shopify devolvió un total con decimales, inesperado en CLP.")
     if total != resultado.total:
@@ -733,8 +749,8 @@ def crear_borrador(
         _avisar(avisos, f"el total de Shopify ({total}) difiere del calculado por el carrito ({resultado.total})")
 
     return Borrador(
-        id=borrador["id"],
-        nombre=borrador["name"],
+        id=id_,
+        nombre=nombre,
         total=total,
         enlace_pago=borrador.get("invoiceUrl"),
     )
