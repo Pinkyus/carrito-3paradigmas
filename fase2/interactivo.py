@@ -108,6 +108,8 @@ class Sesion:
 
     def iniciar(self, evento: str | None, presupuesto: int) -> None:
         """Arma la propuesta con el evento y el presupuesto que dio el cliente."""
+        if self.bloqueada:
+            return                           # como en aplicar(): no se arma otro pedido
         evento = evento.replace("﻿", "").strip() if evento else None
         cliente = dataclasses.replace(self.cliente_base, presupuesto=presupuesto)
         self.ctx = Contexto(self.fecha, cliente, self.catalogo, evento or None)

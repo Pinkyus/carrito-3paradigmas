@@ -310,6 +310,8 @@ def test_con_crear_un_solo_borrador_con_el_carrito_final():
     finally:
         nav.cerrar()
     assert len(tienda.mutaciones) == 1
+    sesion.iniciar("navidad", 45000)                                   # tampoco se reinicia
+    assert sesion.ctx.evento is None and sesion.confirmacion["creado"]
     assert "Pedido creado" in html_ and "#D7" in html_ and "https://tienda.example/pago/abc" in html_
     enviado = sesion.confirmacion["carrito"]
     assert {l.sku for l in enviado.lineas} == {"FIL-001", "PRE-001"}   # la sugerencia no aceptada no va
@@ -336,6 +338,7 @@ def test_si_falla_tras_la_mutacion_no_se_reintenta_ni_se_ajusta():
         sesion.confirmar()
     sesion.confirmar()                                   # segundo intento: no vuelve a la API
     sesion.aplicar(Ajuste("quitar", "FIL-001"))          # ni se ajusta
+    sesion.iniciar("navidad", 45000)                     # ni se reinicia
     assert len(tienda.mutaciones) == 1
     assert sesion.ajustes == [] and sesion.confirmacion.get("intentado")
     assert "revisa los borradores en Shopify" in interactivo.pagina(sesion, "tok")
