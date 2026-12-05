@@ -100,6 +100,12 @@ class Sesion:
     def iniciada(self) -> bool:
         return self.ctx is not None
 
+    @property
+    def bloqueada(self) -> bool:
+        """El borrador ya se creó, o se intentó crear y no se sabe si quedó en la tienda."""
+        return self.confirmacion is not None and bool(
+            self.confirmacion.get("creado") or self.confirmacion.get("intentado"))
+
     def iniciar(self, evento: str | None, presupuesto: int) -> None:
         """Arma la propuesta con el evento y el presupuesto que dio el cliente."""
         evento = evento.replace("﻿", "").strip() if evento else None
@@ -115,8 +121,8 @@ class Sesion:
         return self.ajustar(self.ctx, self.propuesta, tuple(self.ajustes))
 
     def aplicar(self, ajuste: Ajuste) -> None:
-        if self.confirmacion is not None and self.confirmacion.get("creado"):
-            return                           # el pedido ya se creó: no se ajusta más
+        if self.bloqueada:
+            return                           # el pedido ya se creó (o se intentó): no se ajusta más
         self.ajustes.append(ajuste)
         self.confirmacion = None             # una simulación anterior ya no vale
 
@@ -125,7 +131,7 @@ class Sesion:
 
     def confirmar(self) -> dict:
         """Sin --crear, describe lo que se crearía. Con --crear, crea UN borrador."""
-        if self.confirmacion is not None and self.confirmacion.get("creado"):
+        if self.bloqueada:
             return self.confirmacion         # nunca se crea un segundo borrador
         carrito = self.estado().carrito
         if not carrito.disparado or not carrito.lineas:
@@ -135,10 +141,19 @@ class Sesion:
             self.confirmacion = {"creado": False, "vacio": False, "carrito": carrito}
             return self.confirmacion
         avisos: list[str] = []
-        borrador = tienda_api.crear_borrador(self.api, carrito, self.correo, self.catalogo, avisos)
+        try:
+            borrador = tienda_api.crear_borrador(self.api, carrito, self.correo, self.catalogo, avisos)
+        except Exception:
+            # La mutación pudo llegar a Shopify aunque la respuesta fallara: no se reintenta.
+            self.confirmacion = {"creado": False, "intentado": True, "vacio": False, "carrito": carrito}
+            raise
         self.confirmacion = {"creado": True, "vacio": False, "carrito": carrito,
                              "borrador": borrador, "avisos": avisos}
         return self.confirmacion
+
+
+AVISO_INTENTADO = ("No se sabe si se creó el borrador: revisa los borradores en Shopify "
+                   "antes de reintentar.")
 
 
 def cargar_sesion(args: argparse.Namespace, api: tienda_api.ApiShopify | None = None,
@@ -220,7 +235,7 @@ def pagina(sesion: Sesion, token: str) -> str:
     for texto in r.rechazos:
         partes.append(f'<div class="rechazo" role="status">No se pudo: {e(texto)}</div>')
 
-    bloqueado = bool(sesion.confirmacion and sesion.confirmacion.get("creado"))
+    bloqueado = sesion.bloqueada
     partes.append('<div class="caja"><table><thead><tr><th>Producto</th><th class="num">Precio</th>'
                   '<th class="num">Cantidad</th><th class="num">Subtotal</th><th></th></tr></thead><tbody>')
     if not carrito.lineas:
@@ -292,6 +307,8 @@ def pagina(sesion: Sesion, token: str) -> str:
 def _html_confirmacion(conf: dict) -> str:
     if conf.get("vacio"):
         return '<div class="caja aviso" role="status">El carrito está vacío: no hay pedido que confirmar.</div>'
+    if conf.get("intentado"):
+        return f'<div class="caja rechazo" role="alert">{e(AVISO_INTENTADO)}</div>'
     carrito = conf["carrito"]
     lineas = "".join(f"<li>{e(l.sku)} × {e(l.cantidad)} — {e(l.motivo)}</li>" for l in carrito.lineas)
     if not conf.get("creado"):
@@ -487,6 +504,7 @@ def modo_terminal(sesion: Sesion, leer_crudo: Callable[[str], str] = input,
                 conf = sesion.confirmar()
             except tienda_api.ErrorTienda as ex:
                 escribir(f"Error de la tienda: {ex}")
+                escribir(AVISO_INTENTADO)
                 return 2
             escribir(texto_confirmacion(conf))
             return 0

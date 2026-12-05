@@ -288,6 +288,32 @@ def test_con_crear_un_solo_borrador_con_el_carrito_final():
     assert {l.sku for l in enviado.lineas} == {"FIL-001", "PRE-001"}   # la sugerencia no aceptada no va
 
 
+class TiendaQueFallaTrasCrear(TiendaSimulada):
+    """Recibe la mutación (el borrador pudo quedar creado) pero responde sin draftOrder."""
+
+    def __call__(self, url, cuerpo, cabeceras):
+        r = super().__call__(url, cuerpo, cabeceras)
+        if self.consultas and "draftOrderCreate" in self.consultas[-1]:
+            return t.Respuesta(200, json.dumps({"data": {"draftOrderCreate": {"userErrors": []}}}), {})
+        return r
+
+
+def test_si_falla_tras_la_mutacion_no_se_reintenta_ni_se_ajusta():
+    tienda = TiendaQueFallaTrasCrear()
+    args = interactivo.leer_argumentos(["--correo", "cliente.demo@example.com", "--fecha", "2026-09-15",
+                                        "--version", "imperativa", "--crear"])
+    sesion = interactivo.cargar_sesion(args, t.ApiShopify(CRED, transporte=tienda), [])
+    sesion.iniciar("", 45000)
+
+    with pytest.raises(t.ErrorTienda, match="sin los datos del borrador"):
+        sesion.confirmar()
+    sesion.confirmar()                                   # segundo intento: no vuelve a la API
+    sesion.aplicar(Ajuste("quitar", "FIL-001"))          # ni se ajusta
+    assert len(tienda.mutaciones) == 1
+    assert sesion.ajustes == [] and sesion.confirmacion.get("intentado")
+    assert "revisa los borradores en Shopify" in interactivo.pagina(sesion, "tok")
+
+
 def test_modo_terminal_mismo_flujo(capsys):
     sesion, tienda = nueva_sesion("funcional")
     entradas = iter(["", "45000", "agregar PRE-001 1", "quitar CAF-001", "n", "", "cantidad FIL-001 1", "listo"])

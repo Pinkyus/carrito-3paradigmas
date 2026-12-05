@@ -718,14 +718,18 @@ def crear_borrador(
 ) -> Borrador:
     """Crea UN borrador de pedido en la tienda. ESTA FUNCIÓN ESCRIBE."""
     entrada = armar_entrada_borrador(resultado, correo, catalogo)
-    datos = api.graphql(MUTACION_BORRADOR, {"input": entrada})["draftOrderCreate"]
+    respuesta = api.graphql(MUTACION_BORRADOR, {"input": entrada})
 
-    if datos["userErrors"]:
-        detalle = "; ".join(f"{e.get('field')}: {e.get('message')}" for e in datos["userErrors"])
-        raise ErrorTienda(f"Shopify no creó el borrador: {detalle}")
-
-    borrador = datos["draftOrder"]
-    total = a_pesos(borrador["totalPriceSet"]["shopMoney"]["amount"])
+    try:
+        datos = respuesta["draftOrderCreate"]
+        if datos["userErrors"]:
+            detalle = "; ".join(f"{e.get('field')}: {e.get('message')}" for e in datos["userErrors"])
+            raise ErrorTienda(f"Shopify no creó el borrador: {detalle}")
+        borrador = datos["draftOrder"]
+        total = a_pesos(borrador["totalPriceSet"]["shopMoney"]["amount"])
+        id_, nombre = borrador["id"], borrador["name"]
+    except (KeyError, TypeError):
+        raise ErrorTienda("Shopify respondió sin los datos del borrador: revisa en la tienda si se creó.") from None
     if total is None:
         raise ErrorTienda("Shopify devolvió un total con decimales, inesperado en CLP.")
     if total != resultado.total:
@@ -733,8 +737,8 @@ def crear_borrador(
         _avisar(avisos, f"el total de Shopify ({total}) difiere del calculado por el carrito ({resultado.total})")
 
     return Borrador(
-        id=borrador["id"],
-        nombre=borrador["name"],
+        id=id_,
+        nombre=nombre,
         total=total,
         enlace_pago=borrador.get("invoiceUrl"),
     )
