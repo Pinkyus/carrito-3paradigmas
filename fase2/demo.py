@@ -75,22 +75,15 @@ def main() -> int:
 
     claves = []
     for nombre, fn in VERSIONES:
-        try:
-            r = fn(ctx)
-        except NotImplementedError:
-            print(f"\n  {nombre}\n  (aún no implementada)")
-            continue
+        r = fn(ctx)
         mostrar(nombre, r)
         claves.append(r.clave())
 
     print()
-    if len(claves) == len(VERSIONES) and len(set(claves)) == 1:
+    if len(set(claves)) == 1:
         print("  Las tres versiones produjeron el mismo carrito.")
-    elif len(claves) == len(VERSIONES):
-        print("  Las versiones DIFIEREN. Revisar con pytest -v.")
     else:
-        faltan = len(VERSIONES) - len(claves)
-        print(f"  Comparación pendiente: faltan {faltan} de {len(VERSIONES)} versiones por implementar.")
+        print("  Las versiones DIFIEREN. Revisar con pytest -v.")
     return 0
 
 
