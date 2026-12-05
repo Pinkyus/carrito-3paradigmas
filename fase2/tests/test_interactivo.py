@@ -259,6 +259,16 @@ def test_rechazos_se_muestran_como_mensajes(navegador_imperativo):
     assert "No se pudo: agregar PRE-001: la cantidad 5 supera el stock (4)" in html_
 
 
+def test_cambiar_sin_cantidad_se_rechaza_y_la_pagina_sigue_viva(navegador_imperativo):
+    nav, sesion, _ = navegador_imperativo
+    nav.get()
+    nav.post("/iniciar", {"evento": "", "presupuesto": "45000"})
+    assert nav.post("/ajuste", {"accion": "cambiar", "sku": "FIL-001"}) == 303
+    assert sesion.ajustes == []
+    estado, html_ = nav.get()
+    assert estado == 200 and "La cantidad debe ser un número entero." in html_
+
+
 def test_con_crear_un_solo_borrador_con_el_carrito_final():
     sesion, tienda = nueva_sesion("imperativa", crear=True)
     nav = Navegador(sesion)

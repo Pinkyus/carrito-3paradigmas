@@ -367,7 +367,8 @@ def crear_servidor(sesion: Sesion, puerto: int = 0) -> tuple[HTTPServer, str]:
                     cantidad = entero(dato("cantidad")) if dato("cantidad") else None
                     if accion not in ("quitar", "cambiar", "agregar", "descartar") or not sku:
                         sesion.error = "Acción no válida."
-                    elif accion in ("cambiar", "agregar") and dato("cantidad") and cantidad is None:
+                    elif cantidad is None and (accion == "cambiar" or (accion == "agregar" and dato("cantidad"))):
+                        # Precondición P: las versiones no validan la cantidad; sin ella, "cambiar" las rompe.
                         sesion.error = "La cantidad debe ser un número entero."
                     else:
                         sesion.aplicar(Ajuste(accion, sku, cantidad))
