@@ -395,6 +395,8 @@ def crear_servidor(sesion: Sesion, puerto: int = 0) -> tuple[HTTPServer, str]:
                     return self._responder(404, "No existe")
             except tienda_api.ErrorTienda as ex:
                 sesion.error = f"Error de la tienda: {ex}"
+            except Exception as ex:  # sin esto el navegador queda sin respuesta
+                sesion.error = f"Error inesperado ({type(ex).__name__}): la acción no se completó."
             # Redirección: recargar la página no repite la acción.
             self.send_response(303)
             self.send_header("Location", "/")

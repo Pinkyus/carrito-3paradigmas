@@ -269,6 +269,20 @@ def test_cambiar_sin_cantidad_se_rechaza_y_la_pagina_sigue_viva(navegador_impera
     assert estado == 200 and "La cantidad debe ser un número entero." in html_
 
 
+def test_error_inesperado_responde_y_se_muestra(navegador_imperativo, monkeypatch):
+    nav, sesion, _ = navegador_imperativo
+    nav.get()
+    nav.post("/iniciar", {"evento": "", "presupuesto": "45000"})
+
+    def falla():
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(sesion, "confirmar", falla)
+    assert nav.post("/confirmar", {}) == 303
+    _, html_ = nav.get()
+    assert "Error inesperado (RuntimeError)" in html_
+
+
 def test_con_crear_un_solo_borrador_con_el_carrito_final():
     sesion, tienda = nueva_sesion("imperativa", crear=True)
     nav = Navegador(sesion)
