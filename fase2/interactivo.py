@@ -364,7 +364,7 @@ def crear_servidor(sesion: Sesion, puerto: int = 0) -> tuple[HTTPServer, str]:
             if not self._host_valido():
                 return self._responder(400, "Host no permitido")
             largo = entero(self.headers.get("Content-Length")) or 0
-            if largo > 10_000:
+            if not 0 <= largo <= 10_000:          # negativo: read() esperaría hasta que el cliente cierre
                 return self._responder(413, "Formulario demasiado grande")
             campos = urllib.parse.parse_qs(self.rfile.read(largo).decode("utf-8", "replace"))
             dato = lambda k: (campos.get(k) or [""])[0]  # noqa: E731

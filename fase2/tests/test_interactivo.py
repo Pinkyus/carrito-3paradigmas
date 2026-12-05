@@ -245,6 +245,18 @@ def test_host_ajeno_se_rechaza(navegador_imperativo):
     assert estado == 400
 
 
+def test_content_length_negativo_se_rechaza(navegador_imperativo):
+    nav, _, _ = navegador_imperativo
+    c = http.client.HTTPConnection("127.0.0.1", nav.puerto, timeout=5)
+    c.putrequest("POST", "/ajuste", skip_host=True)
+    c.putheader("Host", f"127.0.0.1:{nav.puerto}")
+    c.putheader("Content-Length", "-1")
+    c.endheaders()
+    r = c.getresponse()
+    c.close()
+    assert r.status == 413
+
+
 def test_escucha_solo_en_localhost(navegador_imperativo):
     nav, _, _ = navegador_imperativo
     assert nav.servidor.server_address[0] == "127.0.0.1"
