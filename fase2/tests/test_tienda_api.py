@@ -533,6 +533,25 @@ def test_limite_de_tasa_persistente_termina_con_error():
         api.graphql("{ shop { name } }")
 
 
+def test_respuesta_sin_data_ni_errors_termina_con_error():
+    api, _ = api_con(lambda q, v: t.Respuesta(200, "{}", {}))
+    with pytest.raises(t.ErrorTienda, match="Respuesta inesperada"):
+        api.graphql("{ shop { name } }")
+
+
+@pytest.mark.parametrize("conexion", [{"nodes": []}, {"pageInfo": {"hasNextPage": False}}, {"nodes": None}])
+def test_pagina_sin_nodes_o_pageinfo_termina_con_error(conexion):
+    api, _ = api_con(lambda q, v: ok({"productVariants": conexion}))
+    with pytest.raises(t.ErrorTienda, match="Respuesta inesperada"):
+        t.obtener_catalogo(api, [])
+
+
+def test_busqueda_de_cliente_sin_customers_termina_con_error():
+    api, _ = api_con(lambda q, v: ok({}))
+    with pytest.raises(t.ErrorTienda, match="Respuesta inesperada"):
+        t.obtener_cliente(api, "a@b.cl", 0, [])
+
+
 def test_tiempo_agotado(monkeypatch):
     import urllib.error
     import urllib.request
