@@ -552,6 +552,14 @@ def test_busqueda_de_cliente_sin_customers_termina_con_error():
         t.obtener_cliente(api, "a@b.cl", 0, [])
 
 
+@pytest.mark.parametrize("correo", ["a@b.cl x", "a@b.cl\tx", "a@b\n.cl", "*@b.cl", 'a"@b.cl', "sin-arroba"])
+def test_correo_invalido_no_llega_a_la_tienda(correo):
+    api, falsa = api_con(lambda q, v: ok({}))
+    with pytest.raises(t.ErrorTienda, match="no es válido"):
+        t.obtener_cliente(api, correo, 0, [])
+    assert falsa.consultas == []
+
+
 def test_tiempo_agotado(monkeypatch):
     import urllib.error
     import urllib.request

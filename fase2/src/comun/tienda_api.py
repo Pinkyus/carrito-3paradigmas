@@ -590,7 +590,8 @@ def pedidos_a_historial(
 
 def _correo_valido(correo: str) -> bool:
     # Validación mínima, para no romper la sintaxis de búsqueda de Shopify.
-    return "@" in correo and not any(c in correo for c in " \"'\\:()")
+    # También cualquier espacio en blanco y "*" (comodín de la búsqueda).
+    return "@" in correo and not any(c.isspace() or c in "\"'\\:()*" for c in correo)
 
 
 def obtener_cliente(
