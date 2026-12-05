@@ -368,7 +368,7 @@ def crear_servidor(sesion: Sesion, puerto: int = 0) -> tuple[HTTPServer, str]:
                 return self._responder(413, "Formulario demasiado grande")
             campos = urllib.parse.parse_qs(self.rfile.read(largo).decode("utf-8", "replace"))
             dato = lambda k: (campos.get(k) or [""])[0]  # noqa: E731
-            if not secrets.compare_digest(dato("token"), token):
+            if not secrets.compare_digest(dato("token").encode(), token.encode()):  # en bytes: un str no ASCII lanza TypeError
                 return self._responder(403, "Formulario no válido: recarga la página.")
 
             sesion.error = None

@@ -235,6 +235,7 @@ def test_sin_token_valido_no_se_aplica_nada(navegador_imperativo):
     nav.post("/iniciar", {"evento": "", "presupuesto": "45000"})
     assert nav.post("/ajuste", {"accion": "quitar", "sku": "FIL-001"}, token="otro") == 403
     assert nav.post("/ajuste", {"accion": "quitar", "sku": "FIL-001"}, token=None) == 403
+    assert nav.post("/ajuste", {"accion": "quitar", "sku": "FIL-001"}, token="ñ") == 403
     assert sesion.ajustes == []
 
 
